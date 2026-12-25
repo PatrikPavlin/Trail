@@ -2363,13 +2363,14 @@ export class AgentKernelHost {
       this.providerRouter.setRouting(next);
       sourceChanged ||= next.primary !== current.primary || next.fallback !== current.fallback;
     }
-    // Cached data and requests still running belong to the previous route.
-    if (sourceChanged) this.marketData.clear();
-    await this.connectionStore.update({ providerId, status: 'not-connected', lastCheck: Date.now() });
     const massive = this.providerRouter.get('massive');
     if (massive instanceof MassiveFinancialDataProvider) {
       massive.clearCache();
     }
+    // Cached data and requests still running belong to the previous route. Cleared after
+    // Massive's own cache, so that no request can copy an old answer from there.
+    if (sourceChanged) this.marketData.clear();
+    await this.connectionStore.update({ providerId, status: 'not-connected', lastCheck: Date.now() });
     return this.entryFor(provider);
   }
 

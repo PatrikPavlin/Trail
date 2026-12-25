@@ -25,6 +25,7 @@ let cachedDiff: ReturnType<typeof buildDiff> | undefined;
 const routerFetchers = { getQuote: async () => ({ symbol: 'AAPL.US' }) };
 
 let onMarketClear: () => void = () => undefined;
+let onMassiveClear: () => void = () => undefined;
 let storedConfigs: Record<string, Record<string, unknown>> = {};
 let storedRouting: { primary: string; fallback?: string } | undefined;
 
@@ -224,7 +225,7 @@ mock.module('@finagent/shared', () => ({
     };
   },
   MassiveFinancialDataProvider: class {
-    clearCache = () => undefined;
+    clearCache = () => onMassiveClear();
   },
   ProviderRouter: class {
     register = () => undefined;
@@ -421,6 +422,7 @@ beforeEach(() => {
   listedProviders = [];
   storedConnection = undefined;
   onMarketClear = () => undefined;
+  onMassiveClear = () => undefined;
   storedConfigs = {};
   storedRouting = undefined;
   loginHandler = async () => ({ status: 'cancelled' });
@@ -822,6 +824,18 @@ describe('AgentKernelHost', () => {
         expect(calls).toHaveLength(2);
         host.dispose();
       });
+
+    it('does not refill the cache from old answers that Massive itself still holds', async () => {
+      const { MassiveFinancialDataProvider } = await import('@finagent/shared') as unknown as { MassiveFinancialDataProvider: new () => object };
+      const { host } = setup();
+      listedProviders[1] = Object.assign(new MassiveFinancialDataProvider(), provider('massive'));
+      const cleared: string[] = [];
+      onMassiveClear = () => cleared.push('massive');
+      onMarketClear = () => cleared.push('market data');
+      await configure(host, 'massive', { endpoint: 'https://quotes.example' });
+      expect(cleared).toEqual(['massive', 'market data']);
+      host.dispose();
+    });
 
     it('asks again after a provider is disconnected', async () => {
       const { host, calls, price } = setup();
