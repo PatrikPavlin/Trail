@@ -35,7 +35,8 @@ export function parseCriteria(text: string): Criterion[] {
   ];
   for (const phrase of plain.split(/[、,。;]|并且|同时|且|\band\b/i)) {
     const fields = aliases.filter(([, pattern]) => pattern.test(phrase));
-    const ambiguous = /不|未|没有|或|降幅|跌幅|以内|以下|以上|至少|至多|≥|≤|=|\b(?:not|no|never|or|without|at least|at most)\b|n['’]t\b/i;
+    // 负 outside 合同负债 turns a number or a direction around (负5%, 负增长).
+    const ambiguous = /不|未|没有|或|(?<!合同)负|負|降幅|跌幅|以内|以下|以上|至少|至多|≥|≤|=|\b(?:not|no|never|or|without|minus|negative|at least|at most)\b|n['’]t\b/i;
     if (fields.length !== 1 || ambiguous.test(phrase)) return [];
     const key = fields[0][0];
     // “降低 10%” is a decline. “低于 10%” is an upper bound, with its own sign.
@@ -43,12 +44,14 @@ export function parseCriteria(text: string): Criterion[] {
     const lower = decline || /低于|小于|<|\bbelow\b/i.test(phrase);
     const higher = /增长|上升|增加|高于|大于|>|\b(?:above|grow(?:s|ing|th)?|grew|ris(?:es?|ing)|rose)\b/i.test(phrase);
     if (lower === higher || result.some(c => c.key === key)) return [];
-    const values = phrase.match(/[+-]?(?:\d+(?:\.\d+)?|\.\d+)/g) ?? [];
+    const values = [...phrase.matchAll(/[+-]?(?:\d+(?:\.\d+)?|\.\d+)/g)];
+    // Only a sign that touches the number belongs to it. “- 5%”, “--5%” and “–5%” are unreadable, not 5%.
+    if (values.some(v => /[+\-‐-―﹢﹣]\s*$/.test(phrase.slice(0, v.index)))) return [];
     if (values.length > 1 || values.length && !/\d\s*%/.test(phrase)) return [];
     // “增长” alone means above 0%. A comparison or a % without a readable number is unfinished.
     const needsValue = /高于|大于|超过|低于|小于|[<>%]|百分|\b(?:above|below|more than|less than|exceed(?:s|ed|ing)?|percent)\b/i;
     if (!values.length && needsValue.test(phrase)) return [];
-    const n = Number(values[0] ?? 0);
+    const n = Number(values[0]?.[0] ?? 0);
     if (!Number.isFinite(n)) return [];
     result.push({ key, op: lower ? '<' : '>', limit: decline && n > 0 ? -n : n });
   }

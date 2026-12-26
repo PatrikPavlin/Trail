@@ -71,7 +71,9 @@ test('distinguish a percentage decline from an upper bound and reject negated co
 });
 test('a comparison without a readable threshold is incomplete, not 0%', () => {
   for (const q of ['营收高于','净利润低于','营收大于','营收小于','营收超过','营收增长超过','营收 >','营收 <','营收高于%','营收高于十%',
-    '营收高于百分之十','营收增长百分之十','营收增长三%','营收高于十个点','营收高于１０','revenue above','net profit below %','revenue growth above ten percent']) {
+    '营收高于百分之十','营收增长百分之十','营收增长三%','营收高于十个点','营收高于１０',
+    '营收高于－ ５％','净利润低于− 5%','营收低于负５％','营收低于负 5%','营收高于--5%','营收高于+-5%','营收高于- .5%','营收高于–5%','营收增长－ ５％','营收下降- 5%',
+    'revenue above - 5%','net profit below minus 5%','revenue above negative 5%','revenue above','net profit below %','revenue growth above ten percent']) {
     expect(parseCriteria(q)).toEqual([]);
   }
   // One unfinished condition stops the whole query, whatever its place.
@@ -85,6 +87,13 @@ test('full-width numbers, an explicit zero and a direction alone keep their mean
   expect(parseCriteria('营收下降１０％；净利润低于０％，销售收现增长')).toEqual([
     {key:'revenue',op:'<',limit:-10},{key:'profit',op:'<',limit:0},{key:'cash',op:'>',limit:0},
   ]);
+});
+test('an attached sign keeps its value and negative growth is not growth', () => {
+  for (const [q, key, op, limit] of [['营收高于－５％','revenue','>',-5],['净利润低于 −5%','profit','<',-5],['营收高于+5%','revenue','>',5],
+    ['营收高于-.5%','revenue','>',-.5],['合同负债低于-5%','balance','<',-5],['合同负债增长5%','balance','>',5],['合同负债下降','balance','<',0]] as const) {
+    expect(parseCriteria(q)).toEqual([{ key, op, limit }]);
+  }
+  for (const q of ['营收负增长','合同负债负增长','营收负增长5%','negative revenue growth']) expect(parseCriteria(q)).toEqual([]);
 });
 test('disallow duplicate, future, invalid period and excessive scope', () => {
   const input = { symbols: [symbol], period: '2026-09-30', cutoffMs: Date.now()-100 };

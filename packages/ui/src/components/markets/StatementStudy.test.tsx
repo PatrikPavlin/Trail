@@ -112,7 +112,7 @@ it('keeps the applied rules and records nothing when a threshold is missing', as
     expect(applied.rules).toEqual([{ key: 'revenue', op: '>', limit: 20 }]);
     const before = reads;
     for (const send of Object.values(submit)) {
-      for (const text of ['营收高于', '净利润低于', '营收高于十%', '净利润增长，营收高于']) {
+      for (const text of ['营收高于', '净利润低于', '营收高于十%', '净利润增长，营收高于', '营收高于－ ５％', '营收低于负５％']) {
         await fill(text);
         expect(container.querySelector('[role="alert"]')).toBeNull();
         await send();
